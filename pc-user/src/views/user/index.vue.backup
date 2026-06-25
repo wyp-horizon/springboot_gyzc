@@ -1,0 +1,1131 @@
+<template>
+  <div class="user-center">
+    <div class="container">
+      <el-row :gutter="30">
+        <el-col :span="6">
+          <div class="profile-card card">
+            <div class="profile-header">
+              <div class="avatar-wrapper" @click="openCropper">
+                <el-avatar :size="100" :src="userInfo.avatar" icon="UserFilled" />
+                <div class="avatar-mask">
+                  <el-icon><Camera /></el-icon>
+                  <span>更换头像</span>
+                </div>
+              </div>
+              <h3 class="username">{{ userInfo.nickname || '爱心人士' }}</h3>
+              <p class="user-level">爱心等级: Lv.{{ userInfo.level || 1 }}</p>
+            </div>
+            <div class="profile-stats">
+              <div class="stat-item">
+                <div class="stat-value">{{ userInfo.totalDonate || 0 }}</div>
+                <div class="stat-label">捐款(元)</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-value">{{ userInfo.donateCount || 0 }}</div>
+                <div class="stat-label">捐赠次数</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="menu-card card" style="margin-top: 20px;">
+            <el-menu
+              :default-active="activeMenu"
+              @select="handleMenuSelect"
+            >
+              <el-menu-item index="my-donate">
+                <el-icon><Coin /></el-icon>
+                <span>我的捐款</span>
+              </el-menu-item>
+              <el-menu-item index="my-project">
+                <el-icon><Document /></el-icon>
+                <span>我的项目</span>
+              </el-menu-item>
+              <el-menu-item index="my-donation">
+                <el-icon><Box /></el-icon>
+                <span>我的捐赠</span>
+              </el-menu-item>
+              <el-menu-item index="my-chat">
+                <el-icon><ChatDotRound /></el-icon>
+                <span>会话记录</span>
+              </el-menu-item>
+              <el-menu-item index="profile">
+                <el-icon><User /></el-icon>
+                <span>个人资料</span>
+              </el-menu-item>
+              <el-menu-item index="security">
+                <el-icon><Lock /></el-icon>
+                <span>安全设置</span>
+              </el-menu-item>
+            </el-menu>
+          </div>
+        </el-col>
+
+        <el-col :span="18">
+          <div class="content-card card">
+            <template v-if="activeMenu === 'my-donate'">
+              <h3 class="section-title">我的捐款</h3>
+              <el-table :data="donateList" border>
+                <el-table-column prop="projectName" label="项目名称" min-width="200" />
+                <el-table-column prop="amount" label="捐款金额" width="120">
+                  <template #default="{ row }">
+                    <span style="color: #f56c6c; font-weight: bold;">¥{{ row.amount }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="createTime" label="捐款时间" width="180" />
+                <el-table-column prop="payStatus" label="状态" width="100">
+                  <template #default="{ row }">
+                    <el-tag :type="row.payStatus === 'paid' ? 'success' : 'danger'">
+                      {{ row.payStatus === 'paid' ? '成功' : '失败' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="120">
+                  <template #default="{ row }">
+                    <el-button link type="primary">查看证书</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </template>
+
+            <template v-else-if="activeMenu === 'my-project'">
+              <h3 class="section-title">我的项目</h3>
+              <el-table :data="projectList" border>
+                <el-table-column prop="title" label="项目标题" min-width="200" />
+                <el-table-column label="发起人" width="150">
+                  <template #default="{ row }">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <el-avatar :size="32" :src="row.sponsorAvatar" icon="User" />
+                      <span>{{ row.sponsorName }}</span>
+                    </div>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="category" label="分类" width="100">
+                  <template #default="{ row }">
+                    {{ getCategoryLabel(row.category) }}
+                  </template>
+                </el-table-column>
+                <el-table-column label="筹款进度" width="180">
+                  <template #default="{ row }">
+                    <div>
+                      <el-progress 
+                        :percentage="getProgress(row.currentAmount, row.targetAmount)" 
+                        :color="getProgressColor(row.currentAmount, row.targetAmount)"
+                      />
+                      <div style="font-size: 12px; margin-top: 5px;">
+                        ¥{{ formatAmount(row.currentAmount) }} / ¥{{ formatAmount(row.targetAmount) }}
+                      </div>
+                    </div>
+                  </template>
+                </el-table-column>
+                <el-table-column label="剩余天数" width="100">
+                  <template #default="{ row }">
+                    <div style="display: flex; align-items: center; gap: 4px;">
+                      <el-icon><Clock /></el-icon>
+                      <span :style="{ color: row.remainingDays <= 3 ? '#f56c6c' : '#67c23a' }">
+                        {{ row.remainingDays }}天
+                      </span>
+                    </div>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="donorCount" label="捐款人数" width="100" />
+                <el-table-column prop="status" label="状态" width="100">
+                  <template #default="{ row }">
+                    <el-tag :type="getStatusType(row.status)">
+                      {{ getStatusLabel(row.status) }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="createTime" label="发布时间" width="180" />
+                <el-table-column label="操作" width="250" fixed="right">
+                  <template #default="{ row }">
+                    <el-button type="primary" link>查看详情</el-button>
+                    <el-button 
+                      v-if="row.status === 'fundraising' && row.remainingDays <= 30" 
+                      type="warning" 
+                      link
+                      @click="handleApplyExtension(row)"
+                    >申请延期</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+              
+              <!-- 最新捐助 -->
+              <div v-if="projectList.length > 0" style="margin-top: 30px;">
+                <h3 class="section-title">最新捐助</h3>
+                <el-collapse v-model="activeDonationCollapse">
+                  <el-collapse-item 
+                    v-for="project in projectList" 
+                    :key="project.id" 
+                    :name="project.id"
+                  >
+                    <template #title>
+                      <span>{{ project.title }}</span>
+                      <el-tag type="info" size="small" style="margin-left: 10px;">
+                        {{ (project.latestDonations && project.latestDonations.length) || 0 }}条记录
+                      </el-tag>
+                    </template>
+                    <el-table :data="project.latestDonations || []" border size="small">
+                      <el-table-column prop="donorName" label="捐赠人" width="150">
+                        <template #default="{ row }">
+                          {{ row.donorName || (row.isAnonymous ? '匿名' : '爱心用户') }}
+                        </template>
+                      </el-table-column>
+                      <el-table-column prop="amount" label="金额" width="120">
+                        <template #default="{ row }">
+                          <span style="color: #f56c6c; font-weight: bold;">¥{{ row.amount }}</span>
+                        </template>
+                      </el-table-column>
+                      <el-table-column prop="message" label="留言" min-width="200">
+                        <template #default="{ row }">
+                          {{ row.message || '-' }}
+                        </template>
+                      </el-table-column>
+                      <el-table-column prop="createTime" label="时间" width="180" />
+                    </el-table>
+                    <el-empty v-if="!project.latestDonations || project.latestDonations.length === 0" description="暂无捐助记录" />
+                  </el-collapse-item>
+                </el-collapse>
+              </div>
+              
+              <el-empty v-if="projectList.length === 0" description="暂无项目" />
+            </template>
+
+            <template v-else-if="activeMenu === 'my-donation'">
+              <h3 class="section-title">我的旧物捐赠</h3>
+              <el-table :data="donationList" border>
+                <el-table-column prop="title" label="物品名称" width="150" />
+                <el-table-column prop="category" label="分类" width="100" />
+                <el-table-column prop="quantity" label="数量" width="80" />
+                <el-table-column label="快递信息" width="180">
+                  <template #default="{ row }">
+                    <div v-if="row.expressNo">
+                      <div>{{ row.expressCompany || getExpressCompanyLabel(row.expressCompany) }}</div>
+                      <div style="font-size: 12px; color: #909399;">{{ row.expressNo }}</div>
+                    </div>
+                    <span v-else>-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="status" label="状态" width="100">
+                  <template #default="{ row }">
+                    <el-tag :type="getStatusType(row.status)">{{ row.status }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="createTime" label="捐赠时间" width="180" />
+                <el-table-column label="操作" width="120">
+                  <template #default="{ row }">
+                    <el-button v-if="row.expressNo" link type="primary" @click="handleViewLogistics(row)">查看物流</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <el-empty v-if="donationList.length === 0" description="暂无捐赠记录" />
+            </template>
+
+            <template v-else-if="activeMenu === 'my-chat'">
+              <h3 class="section-title">会话记录</h3>
+              <div class="chat-list">
+                <div class="chat-item" v-for="chat in chatList" :key="chat.id">
+                  <div class="chat-header">
+                    <span class="chat-title">{{ chat.title }}</span>
+                    <span class="chat-time">{{ chat.time }}</span>
+                  </div>
+                  <div class="chat-preview">{{ chat.preview }}</div>
+                  <div class="chat-footer">
+                    <el-tag :type="chat.type === 'ai' ? 'info' : 'success'">
+                      {{ chat.type === 'ai' ? 'AI客服' : '人工客服' }}
+                    </el-tag>
+                    <el-button link type="primary" size="small">查看详情</el-button>
+                  </div>
+                </div>
+              </div>
+              <el-empty v-if="chatList.length === 0" description="暂无会话记录" />
+            </template>
+
+            <template v-else-if="activeMenu === 'profile'">
+              <h3 class="section-title">个人资料</h3>
+              <el-form :model="profileForm" label-width="100px" style="max-width: 600px;">
+                <el-form-item label="用户名">
+                  <el-input v-model="profileForm.username" disabled />
+                </el-form-item>
+                <el-form-item label="昵称">
+                  <el-input v-model="profileForm.nickname" />
+                </el-form-item>
+                <el-form-item label="手机号">
+                  <el-input v-model="profileForm.phone" />
+                </el-form-item>
+                <el-form-item label="邮箱">
+                  <el-input v-model="profileForm.email" />
+                </el-form-item>
+                <el-form-item label="实名认证">
+                  <el-tag :type="profileForm.isVerified ? 'success' : 'info'">
+                    {{ profileForm.isVerified ? '已认证' : '未认证' }}
+                  </el-tag>
+                  <el-button v-if="!profileForm.isVerified" type="primary" link style="margin-left: 10px;" @click="handleVerify">去认证</el-button>
+                </el-form-item>
+                <el-form-item>
+                  <el-button type="primary" @click="handleSaveProfile">保存修改</el-button>
+                </el-form-item>
+              </el-form>
+            </template>
+
+            <template v-else-if="activeMenu === 'security'">
+              <h3 class="section-title">安全设置</h3>
+              <el-form label-width="100px" style="max-width: 600px;">
+                <el-form-item label="登录密码">
+                  <el-button type="primary">修改密码</el-button>
+                </el-form-item>
+                <el-form-item label="绑定手机">
+                  <span>已绑定: {{ securityForm.phone ? securityForm.phone : '未绑定' }}</span>
+                  <el-button type="primary" link style="margin-left: 10px;" @click="openEditPhone">更换</el-button>
+                </el-form-item>
+                <el-form-item label="绑定邮箱">
+                  <span>已绑定: {{ securityForm.email ? securityForm.email : '未绑定' }}</span>
+                  <el-button type="primary" link style="margin-left: 10px;" @click="openEditEmail">更换</el-button>
+                </el-form-item>
+              </el-form>
+            </template>
+          </div>
+        </el-col>
+      </el-row>
+    </div>
+
+    <el-dialog
+      v-model="showCropper"
+      title="裁剪头像"
+      width="600px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+    >
+      <div class="cropper-container">
+        <div class="cropper-wrapper">
+          <vue-cropper
+            ref="cropperRef"
+            :img="cropperImg"
+            :info="true"
+            :info-true="true"
+            :output-size="1"
+            :output-type="'png'"
+            :can-scale="true"
+            :can-move="true"
+            :can-move-box="true"
+            :fixed-box="false"
+            :fixed="true"
+            :fixed-number="[1, 1]"
+            :original="false"
+            :auto-crop="true"
+            :auto-crop-width="200"
+            :auto-crop-height="200"
+            :center-box="true"
+            mode="contain"
+            @realTime="realTime"
+          />
+        </div>
+        <div class="cropper-preview">
+          <div class="preview-title">预览</div>
+          <div class="preview-box">
+            <div class="preview-item large">
+              <div class="preview-inner">
+                <img :src="previewUrl" alt="" />
+              </div>
+              <div class="preview-label">100x100</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cropper-actions">
+        <el-button @click="rotateLeft" icon="RefreshLeft">左旋转</el-button>
+        <el-button @click="rotateRight" icon="RefreshRight">右旋转</el-button>
+        <el-button @click="scaleX" icon="Plus">放大</el-button>
+        <el-button @click="scaleY" icon="Minus">缩小</el-button>
+        <input type="file" ref="fileInput" @change="uploadImg" style="display: none" accept="image/*" />
+        <el-button type="primary" @click="chooseFile">重新选择</el-button>
+      </div>
+      <template #footer>
+        <el-button @click="showCropper = false; cropperImg = ''">取消</el-button>
+        <el-button type="primary" @click="confirmCrop">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="logisticsVisible" title="物流信息" width="600px">
+      <div v-if="logisticsData">
+        <el-descriptions :column="2" border style="margin-bottom: 20px;">
+          <el-descriptions-item label="快递公司">{{ logisticsData.expressCompany ? getExpressCompanyLabel(logisticsData.expressCompany) : '-' }}</el-descriptions-item>
+          <el-descriptions-item label="快递单号">{{ logisticsData.expressNo }}</el-descriptions-item>
+        </el-descriptions>
+        <el-timeline>
+          <el-timeline-item
+            v-for="(item, index) in logisticsData.traces"
+            :key="index"
+            :timestamp="item.time"
+            :type="index === 0 ? 'primary' : ''"
+          >
+            <div>
+              <div style="font-weight: bold;">{{ item.status }}</div>
+              <div style="color: #666;">{{ item.desc }}</div>
+            </div>
+          </el-timeline-item>
+        </el-timeline>
+      </div>
+      <template #footer>
+        <el-button @click="logisticsVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="editPhoneDialog" title="修改手机号" width="500px">
+      <el-form :model="securityForm" label-width="80px">
+        <el-form-item label="新手机号">
+          <el-input v-model="securityForm.phone" placeholder="请输入新手机号" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editPhoneDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleSavePhone">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="editEmailDialog" title="修改邮箱" width="500px">
+      <el-form :model="securityForm" label-width="80px">
+        <el-form-item label="新邮箱">
+          <el-input v-model="securityForm.email" placeholder="请输入新邮箱" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editEmailDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleSaveEmail">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 延期申请对话框 -->
+    <el-dialog v-model="extensionDialogVisible" title="申请项目延期" width="500px">
+      <el-form :model="extensionForm" label-width="100px">
+        <el-form-item label="项目名称">
+          <el-input v-model="currentExtensionProject?.title" disabled />
+        </el-form-item>
+        <el-form-item label="延期天数" required>
+          <el-input-number 
+            v-model="extensionForm.extensionDays" 
+            :min="1" 
+            :max="90"
+            placeholder="请输入延期天数"
+            style="width: 100%;"
+          />
+        </el-form-item>
+        <el-form-item label="延期原因" required>
+          <el-input 
+            v-model="extensionForm.reason" 
+            type="textarea" 
+            :rows="4"
+            placeholder="请输入延期原因"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="extensionDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleSubmitExtension" :loading="extensionSubmitting">提交申请</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ChatDotRound, Camera, RefreshLeft, RefreshRight, Plus, Minus, User, Clock } from '@element-plus/icons-vue'
+import { VueCropper } from 'vue-cropper'
+import 'vue-cropper/dist/index.css'
+import { userInfo as globalUserInfo, isLoggedIn } from '@/utils/globalState'
+import { getUserDonations, getUserInfo, updateAvatar, getLogistics, getUserItemDonations, updateUserInfo, getUserProjects, applyProjectExtension } from '@/api'
+
+const router = useRouter()
+
+const activeMenu = ref('my-donate')
+const userInfo = ref({})
+const profileForm = ref({})
+const securityForm = ref({
+  phone: '',
+  email: ''
+})
+const donateList = ref([])
+const donationList = ref([])
+const projectList = ref([])
+const showCropper = ref(false)
+const cropperRef = ref(null)
+const fileInput = ref(null)
+const cropperImg = ref('')
+const previewUrl = ref('')
+const logisticsVisible = ref(false)
+const logisticsData = ref(null)
+const editPhoneDialog = ref(false)
+const editEmailDialog = ref(false)
+
+// 延期申请相关
+const extensionDialogVisible = ref(false)
+const currentExtensionProject = ref(null)
+const extensionForm = ref({
+  extensionDays: 7,
+  reason: ''
+})
+const extensionSubmitting = ref(false)
+const activeDonationCollapse = ref([])
+
+const chatList = ref([
+  {
+    id: 1,
+    title: '关于项目A的咨询',
+    preview: '您好，我想了解一下这个项目的具体情况...',
+    time: '2024-01-15 14:30',
+    type: 'ai'
+  },
+  {
+    id: 2,
+    title: '捐款问题反馈',
+    preview: '我刚刚捐款了，但是没有收到确认短信...',
+    time: '2024-01-14 10:20',
+    type: 'human'
+  }
+])
+
+const loadUserInfo = async () => {
+  try {
+    const res = await getUserInfo()
+    if (res.data) {
+      userInfo.value = res.data
+      profileForm.value = {
+        username: res.data.username,
+        nickname: res.data.nickname || '',
+        phone: res.data.phone || '',
+        email: res.data.email || '',
+        isVerified: res.data.isVerified || false
+      }
+      securityForm.value = {
+        phone: res.data.phone || '',
+        email: res.data.email || ''
+      }
+      if (globalUserInfo.value) {
+        globalUserInfo.value = res.data
+      }
+      localStorage.setItem('userInfo', JSON.stringify(res.data))
+    }
+  } catch (error) {
+    console.error('加载用户信息失败:', error)
+  }
+}
+
+const loadDonations = async () => {
+  try {
+    const res = await getUserDonations()
+    if (res.data) {
+      donateList.value = res.data || []
+    }
+  } catch (error) {
+    console.error('加载捐款列表失败:', error)
+  }
+}
+
+const loadItemDonations = async () => {
+  console.log('开始加载物品捐赠列表')
+  try {
+    console.log('调用getUserItemDonations API')
+    const res = await getUserItemDonations()
+    console.log('加载物品捐赠列表响应:', res)
+    if (res && res.code === 200) {
+      console.log('响应成功，data:', res.data)
+      donationList.value = res.data || []
+      console.log('捐赠列表数据:', donationList.value)
+      console.log('捐赠列表长度:', donationList.value.length)
+    } else {
+      console.error('加载失败:', res ? res.message : '未知错误')
+    }
+  } catch (error) {
+    console.error('加载物品捐赠列表失败:', error)
+    console.error('错误详情:', error.message)
+  }
+  console.log('加载物品捐赠列表完成')
+}
+
+const loadMyProjects = async () => {
+  console.log('开始加载我的项目列表')
+  try {
+    console.log('调用getUserProjects API')
+    const res = await getUserProjects()
+    console.log('加载我的项目响应:', res)
+    if (res && res.code === 200) {
+      console.log('响应成功，data:', res.data)
+      projectList.value = res.data || []
+      console.log('项目列表数据:', projectList.value)
+      console.log('项目列表长度:', projectList.value.length)
+    } else {
+      console.error('加载失败:', res ? res.message : '未知错误')
+    }
+  } catch (error) {
+    console.error('加载我的项目失败:', error)
+    console.error('错误详情:', error.message)
+  }
+  console.log('加载我的项目完成')
+}
+
+const getStatusType = (status) => {
+  const map = { 
+    '已签收': 'success', 
+    '运输中': 'primary', 
+    '待审核': 'warning', 
+    '已完成': 'success',
+    'pending': 'warning',
+    'approved': 'success',
+    'rejected': 'danger',
+    'fundraising': 'primary',
+    'ended': 'info'
+  }
+  return map[status] || 'info'
+}
+
+const getCategoryLabel = (category) => {
+  const map = {
+    'disease': '疾病救助',
+    'poverty': '贫困助学',
+    'disaster': '灾害救援',
+    'other': '其他'
+  }
+  return map[category] || category
+}
+
+const getStatusLabel = (status) => {
+  const map = {
+    'pending': '待审核',
+    'approved': '已审核',
+    'rejected': '已拒绝',
+    'fundraising': '筹款中',
+    'ended': '已结束'
+  }
+  return map[status] || status
+}
+
+const getProgress = (current, target) => {
+  if (!current || !target) return 0
+  return Math.min(100, Math.round((current / target) * 100))
+}
+
+const getProgressColor = (current, target) => {
+  const progress = getProgress(current, target)
+  if (progress >= 100) return '#67c23a'
+  if (progress >= 50) return '#409eff'
+  return '#e6a23c'
+}
+
+const formatAmount = (amount) => {
+  if (!amount) return '0'
+  return Number(amount).toLocaleString()
+}
+
+const getExpressCompanyLabel = (code) => {
+  const map = {
+    'shunfeng': '顺丰速运',
+    'yunda': '韵达快递',
+    'zhongtong': '中通快递',
+    'yuantong': '圆通快递',
+    'shentong': '申通快递',
+    'jd': '京东物流',
+    'ems': 'EMS',
+    'other': '其他'
+  }
+  return map[code] || code
+}
+
+const handleViewLogistics = async (row) => {
+  if (!row.expressNo) {
+    ElMessage.warning('暂无物流信息')
+    return
+  }
+  try {
+    const res = await getLogistics(row.id)
+    if (res.code === 200) {
+      logisticsData.value = res.data
+      logisticsVisible.value = true
+    }
+  } catch (error) {
+    console.error('获取物流信息失败:', error)
+    ElMessage.error('获取物流信息失败')
+  }
+}
+
+const handleMenuSelect = (index) => {
+  activeMenu.value = index
+  if (index === 'my-donation') {
+    loadItemDonations()
+  } else if (index === 'my-project') {
+    loadMyProjects()
+  }
+}
+
+const handleVerify = () => {
+  router.push('/user/verify')
+}
+
+const handleSaveProfile = async () => {
+  try {
+    const data = {
+      id: userInfo.value.id,
+      nickname: profileForm.value.nickname,
+      phone: profileForm.value.phone,
+      email: profileForm.value.email
+    }
+    
+    await updateUserInfo(data)
+    
+    if (globalUserInfo.value) {
+      globalUserInfo.value.nickname = data.nickname
+      globalUserInfo.value.phone = data.phone
+      globalUserInfo.value.email = data.email
+    }
+    
+    const savedUserInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+    savedUserInfo.nickname = data.nickname
+    savedUserInfo.phone = data.phone
+    savedUserInfo.email = data.email
+    localStorage.setItem('userInfo', JSON.stringify(savedUserInfo))
+    
+    await loadUserInfo()
+    
+    ElMessage.success('保存成功')
+  } catch (error) {
+    console.error('保存失败:', error)
+    ElMessage.error('保存失败')
+  }
+}
+
+const openEditPhone = () => {
+  securityForm.value.phone = userInfo.value.phone || ''
+  editPhoneDialog.value = true
+}
+
+const handleSavePhone = async () => {
+  try {
+    const data = {
+      id: userInfo.value.id,
+      phone: securityForm.value.phone
+    }
+    
+    await updateUserInfo(data)
+    
+    if (globalUserInfo.value) {
+      globalUserInfo.value.phone = data.phone
+    }
+    
+    const savedUserInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+    savedUserInfo.phone = data.phone
+    localStorage.setItem('userInfo', JSON.stringify(savedUserInfo))
+    
+    profileForm.value.phone = data.phone
+    
+    await loadUserInfo()
+    
+    ElMessage.success('保存成功')
+    editPhoneDialog.value = false
+  } catch (error) {
+    console.error('保存失败:', error)
+    ElMessage.error('保存失败')
+  }
+}
+
+const openEditEmail = () => {
+  securityForm.value.email = userInfo.value.email || ''
+  editEmailDialog.value = true
+}
+
+const handleSaveEmail = async () => {
+  try {
+    const data = {
+      id: userInfo.value.id,
+      email: securityForm.value.email
+    }
+    
+    await updateUserInfo(data)
+    
+    if (globalUserInfo.value) {
+      globalUserInfo.value.email = data.email
+    }
+    
+    const savedUserInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+    savedUserInfo.email = data.email
+    localStorage.setItem('userInfo', JSON.stringify(savedUserInfo))
+    
+    profileForm.value.email = data.email
+    
+    await loadUserInfo()
+    
+    ElMessage.success('保存成功')
+    editEmailDialog.value = false
+  } catch (error) {
+    console.error('保存失败:', error)
+    ElMessage.error('保存失败')
+  }
+}
+
+const openCropper = () => {
+  cropperImg.value = ''
+  previewUrl.value = ''
+  showCropper.value = true
+}
+
+const realTime = (data) => {
+  previewUrl.value = data.url
+}
+
+const uploadImg = (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  
+  const isImage = file.type.startsWith('image/')
+  const isLt5M = file.size / 1024 / 1024 < 5
+
+  if (!isImage) {
+    ElMessage.error('只能上传图片文件!')
+    return
+  }
+  if (!isLt5M) {
+    ElMessage.error('图片大小不能超过 5MB!')
+    return
+  }
+
+  const reader = new FileReader()
+  reader.onload = (event) => {
+    cropperImg.value = ''
+    nextTick(() => {
+      cropperImg.value = event.target.result
+      nextTick(() => {
+        updatePreview()
+      })
+    })
+  }
+  reader.readAsDataURL(file)
+}
+
+const chooseFile = () => {
+  fileInput.value.value = ''
+  fileInput.value.click()
+}
+
+const updatePreview = () => {
+  if (cropperRef.value) {
+    cropperRef.value.getCropData((data) => {
+      previewUrl.value = data
+    })
+  }
+}
+
+const rotateLeft = () => {
+  if (cropperRef.value) {
+    cropperRef.value.rotateLeft()
+  }
+}
+
+const rotateRight = () => {
+  if (cropperRef.value) {
+    cropperRef.value.rotateRight()
+  }
+}
+
+const scaleX = () => {
+  if (cropperRef.value) {
+    cropperRef.value.changeScale(1.1)
+  }
+}
+
+const scaleY = () => {
+  if (cropperRef.value) {
+    cropperRef.value.changeScale(0.9)
+  }
+}
+
+const confirmCrop = async () => {
+  if (cropperRef.value) {
+    cropperRef.value.getCropBlob(async (data) => {
+      const reader = new FileReader()
+      reader.onload = async (event) => {
+        const avatarData = event.target.result
+        
+        try {
+          await updateAvatar({ avatar: avatarData })
+          
+          userInfo.value.avatar = avatarData
+          
+          if (globalUserInfo.value) {
+            globalUserInfo.value.avatar = avatarData
+          }
+          
+          const savedUserInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+          savedUserInfo.avatar = avatarData
+          localStorage.setItem('userInfo', JSON.stringify(savedUserInfo))
+          
+          ElMessage.success('头像更新成功')
+          showCropper.value = false
+          cropperImg.value = ''
+          previewUrl.value = ''
+        } catch (error) {
+          ElMessage.error('头像更新失败')
+        }
+      }
+      reader.readAsDataURL(data)
+    })
+  }
+}
+
+// 申请延期
+const handleApplyExtension = (project) => {
+  currentExtensionProject.value = project
+  extensionForm.value = {
+    extensionDays: 7,
+    reason: ''
+  }
+  extensionDialogVisible.value = true
+}
+
+// 提交延期申请
+const handleSubmitExtension = async () => {
+  if (!extensionForm.value.extensionDays || extensionForm.value.extensionDays < 1) {
+    ElMessage.warning('请输入有效的延期天数')
+    return
+  }
+  if (!extensionForm.value.reason || extensionForm.value.reason.trim() === '') {
+    ElMessage.warning('请输入延期原因')
+    return
+  }
+
+  try {
+    extensionSubmitting.value = true
+    await applyProjectExtension({
+      projectId: currentExtensionProject.value.id,
+      extensionDays: extensionForm.value.extensionDays,
+      reason: extensionForm.value.reason
+    })
+    ElMessage.success('延期申请提交成功，请等待管理员审核')
+    extensionDialogVisible.value = false
+    // 重新加载项目列表
+    await loadMyProjects()
+  } catch (error) {
+    console.error('提交延期申请失败:', error)
+    ElMessage.error(error.message || '提交失败，请稍后重试')
+  } finally {
+    extensionSubmitting.value = false
+  }
+}
+
+onMounted(() => {
+  loadUserInfo()
+  loadDonations()
+  loadItemDonations()
+})
+</script>
+
+<style scoped>
+.user-center {
+  padding: 40px 0;
+}
+
+.profile-card,
+.menu-card,
+.content-card {
+  padding: 30px;
+}
+
+.profile-header {
+  text-align: center;
+  padding-bottom: 25px;
+  border-bottom: 1px solid #eee;
+}
+
+.avatar-wrapper {
+  display: inline-block;
+  position: relative;
+  cursor: pointer;
+}
+
+.avatar-wrapper:hover .avatar-mask {
+  opacity: 1;
+}
+
+.avatar-mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.avatar-mask .el-icon {
+  font-size: 24px;
+  margin-bottom: 4px;
+}
+
+.avatar-mask span {
+  font-size: 12px;
+}
+
+.username {
+  font-size: 24px;
+  font-weight: bold;
+  color: #333;
+  margin-top: 15px;
+  margin-bottom: 5px;
+}
+
+.user-level {
+  color: #666;
+  font-size: 14px;
+}
+
+.profile-stats {
+  display: flex;
+  justify-content: space-around;
+  padding-top: 20px;
+}
+
+.stat-item {
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 36px;
+  font-weight: bold;
+  color: #409eff;
+}
+
+.stat-label {
+  color: #666;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.section-title {
+  font-size: 24px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 25px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #409eff;
+}
+
+.chat-list {
+  max-width: 800px;
+}
+
+.chat-item {
+  padding: 20px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  transition: all 0.3s;
+}
+
+.chat-item:hover {
+  background: #e8f4ff;
+  transform: translateX(5px);
+}
+
+.chat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.chat-title {
+  font-size: 18px;
+  font-weight: bold;
+  color: #333;
+}
+
+.chat-time {
+  font-size: 14px;
+  color: #999;
+}
+
+.chat-preview {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cropper-container {
+  display: flex;
+  gap: 20px;
+}
+
+.cropper-wrapper {
+  flex: 1;
+  height: 400px;
+  border: 1px solid #eee;
+}
+
+.cropper-preview {
+  width: 150px;
+}
+
+.preview-title {
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 10px;
+  color: #333;
+}
+
+.preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.preview-item {
+  border: 1px solid #eee;
+  overflow: hidden;
+}
+
+.preview-item.large {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+}
+
+.preview-inner {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview-label {
+  font-size: 14px;
+  color: #999;
+  text-align: center;
+  margin-top: 5px;
+}
+
+.cropper-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #eee;
+}
+</style>

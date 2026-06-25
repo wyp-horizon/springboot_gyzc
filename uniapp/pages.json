@@ -1,0 +1,72 @@
+{
+    "pages": [
+        {
+            "path": "pages/index/index",
+            "style": {
+                "navigationBarTitleText": "公益众筹平台"
+            }
+        },
+        {
+            "path": "pages/crowd/list",
+            "style": {
+                "navigationBarTitleText": "众筹项目"
+            }
+        },
+        {
+            "path": "pages/crowd/detail",
+            "style": {
+                "navigationBarTitleText": "项目详情"
+            }
+        },
+        {
+            "path": "pages/donate/index",
+            "style": {
+                "navigationBarTitleText": "旧物捐赠"
+            }
+        },
+        {
+            "path": "pages/user/index",
+            "style": {
+                "navigationBarTitleText": "个人中心"
+            }
+        }
+    ],
+    "globalStyle": {
+        "navigationBarTextStyle": "black",
+        "navigationBarTitleText": "公益众筹平台",
+        "navigationBarBackgroundColor": "#F8F8F8",
+        "backgroundColor": "#F8F8F8"
+    },
+    "tabBar": {
+        "color": "#7A7E83",
+        "selectedColor": "#409eff",
+        "borderStyle": "black",
+        "backgroundColor": "#ffffff",
+        "list": [
+            {
+                "pagePath": "pages/index/index",
+                "iconPath": "static/tabbar/home.png",
+                "selectedIconPath": "static/tabbar/home-active.png",
+                "text": "首页"
+            },
+            {
+                "pagePath": "pages/crowd/list",
+                "iconPath": "static/tabbar/crowd.png",
+                "selectedIconPath": "static/tabbar/crowd-active.png",
+                "text": "众筹"
+            },
+            {
+                "pagePath": "pages/donate/index",
+                "iconPath": "static/tabbar/donate.png",
+                "selectedIconPath": "static/tabbar/donate-active.png",
+                "text": "捐赠"
+            },
+            {
+                "pagePath": "pages/user/index",
+                "iconPath": "static/tabbar/user.png",
+                "selectedIconPath": "static/tabbar/user-active.png",
+                "text": "我的"
+            }
+        ]
+    }
+}
